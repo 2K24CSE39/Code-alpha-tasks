@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ profile_user.username }} - KrohneNet{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <!-- Profile Header Section -->
+    <div class="profile-header krohne-card">
+        <div class="profile-cover">
+            <div class="cover-overlay"></div>
+            <div class="cover-pattern"></div>
+        </div>
+        
+        <div class="profile-info-wrapper">
+            <div class="profile-avatar-container">
+                <div class="avatar-ring">
+                    <img src="{% if profile_user.profile_picture %}{{ profile_user.profile_picture.url }}{% else %}{% static 'images/default-avatar.png' %}{% endif %}" 
+                         alt="{{ profile_user.username }}" 
+                         class="profile-avatar"
+                         onerror="this.src='https://ui-avatars.com/api/?name={{ profile_user.username }}&background=dc2626&color=fff&size=200'">
+                </div>
+                {% if is_owner %}
+                    <div class="avatar-badge" title="Verified Owner">👑</div>
+                {% endif %}
+            </div>
+            
+            <div class="profile-details">
+                <div class="profile-name-section">
+                    <h1 class="profile-username">{{ profile_user.username }}</h1>
+                    {% if is_owner %}
+                        <span class="owner-badge">YOU</span>
+                    {% endif %}
+                </div>
+                
+                <p class="profile-bio">{{ profile_user.bio|default:"No bio yet. Tell the world who you are!" }}</p>
+                
+                <div class="profile-stats">
+                    <div class="stat-item">
+                        <span class="stat-number">{{ profile_user.posts_count|default:"0" }}</span>
+                        <span class="stat-label">Posts</span>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <span class="stat-number follower-count">{{ profile_user.follower_count|default:"0" }}</span>
+                        <span class="stat-label">Followers</span>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <span class="stat-number">{{ profile_user.following_count|default:"0" }}</span>
+                        <span class="stat-label">Following</span>
+                    </div>
+                </div>
+                
+                <div class="profile-actions">
+                    {% if user.is_authenticated %}
+                        {% if is_owner %}
+                            <button class="krohne-btn krohne-btn-secondary" id="edit-profile-btn">
+                                <span class="btn-icon">✏️</span>
+                                <span>Edit Profile</span>
+                            </button>
+                        {% else %}
+                            <button class="krohne-btn krohne-btn-primary follow-btn {% if is_following %}following{% endif %}" 
+                                    data-user-id="{{ profile_user.id }}">
+                                <span class="btn-icon follow-icon">
+                                    {% if is_following %}✓{% else %}➕{% endif %}
+                                </span>
+                                <span class="btn-text">
+                                    {% if is_following %}Following{% else %}Follow{% endif %}
+                                </span>
+                            </button>
+                            <button class="krohne-btn krohne-btn-ghost">
+                                <span class="btn-icon">💬</span>
+                                <span>Message</span>
+                            </button>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Profile Form -->
+    {% if is_owner %}
+        <div class="edit-profile-section krohne-card" id="edit-profile-section" style="display: none;">
+            <div class="section-header">
+                <h3 class="section-title">
+                    <span class="title-icon">⚙️</span>
+                    Edit Profile
+                </h3>
+                <button type="button" class="close-btn" id="cancel-edit">✕</button>
+            </div>
+            
+            <form method="POST" enctype="multipart/form-data" class="edit-form">
+                {% csrf_token %}
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="id_bio">Bio</label>
+                        <textarea name="bio" id="id_bio" rows="3" class="krohne-input" placeholder="Tell us about yourself...">{{ profile_user.bio }}</textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="id_profile_picture">Profile Picture</label>
+                        <div class="file-input-wrapper">
+                            <input type="file" name="profile_picture" id="id_profile_picture" class="krohne-file-input" accept="image/*">
+                            <label for="id_profile_picture" class="file-input-label">
+                                <span class="file-icon">📷</span>
+                                <span>Choose Image</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="krohne-btn krohne-btn-primary">
+                        <span class="btn-icon">💾</span>
+                        <span>Save Changes</span>
+                    </button>
+                    <button type="button" class="krohne-btn krohne-btn-secondary" id="cancel-edit-btn">
+                        <span>Cancel</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    {% endif %}
+
+    <!-- Posts Section -->
+    <div class="posts-section">
+        <div class="section-header">
+            <h2 class="section-title">
+                <span class="title-icon">📝</span>
+                Posts
+            </h2>
+            <div class="view-toggle">
+                <button class="toggle-btn active" data-view="grid">⊞</button>
+                <button class="toggle-btn" data-view="list">☰</button>
+            </div>
+        </div>
+        
+        <div class="posts-grid" id="posts-container">
+            {% for post in posts %}
+                <article class="post-card krohne-card">
+                    <div class="post-header">
+                        <div class="post-author">
+                            <img src="{% if profile_user.profile_picture %}{{ profile_user.profile_picture.url }}{% else %}https://ui-avatars.com/api/?name={{ profile_user.username }}&background=dc2626&color=fff{% endif %}" 
+                                 alt="{{ profile_user.username }}" 
+                                 class="post-avatar">
+                            <span class="post-username">{{ profile_user.username }}</span>
+                        </div>
+                        <span class="post-time">{{ post.created_at|timesince }} ago</span>
+                    </div>
+                    
+                    <div class="post-content">
+                        <p>{{ post.content }}</p>
+                        {% if post.image %}
+                            <div class="post-image">
+                                <img src="{{ post.image.url }}" alt="Post image" loading="lazy">
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="post-actions-bar">
+                        <button class="action-btn like-btn" data-post-id="{{ post.id }}">
+                            <span class="action-icon">❤️</span>
+                            <span class="action-count">{{ post.like_count|default:"0" }}</span>
+                        </button>
+                        <button class="action-btn comment-btn">
+                            <span class="action-icon">💬</span>
+                            <span class="action-count">{{ post.comment_count|default:"0" }}</span>
+                        </button>
+                        <button class="action-btn share-btn">
+                            <span class="action-icon">↗️</span>
+                        </button>
+                    </div>
+                </article>
+            {% empty %}
+                <div class="empty-state krohne-card">
+                    <div class="empty-icon">📭</div>
+                    <h3>No posts yet</h3>
+                    <p>When {{ profile_user.username }} shares something, it'll show up here.</p>
+                    {% if is_owner %}
+                        <a href="{% url 'create_post' %}" class="krohne-btn krohne-btn-primary">
+                            <span>Create First Post</span>
+                        </a>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Edit Profile Toggle
+    const editBtn = document.getElementById('edit-profile-btn');
+    const editSection = document.getElementById('edit-profile-section');
+    const cancelBtns = document.querySelectorAll('#cancel-edit, #cancel-edit-btn');
+    
+    if (editBtn && editSection) {
+        editBtn.addEventListener('click', () => {
+            editSection.style.display = 'block';
+            editSection.scrollIntoView({ behavior: 'smooth' });
+        });
+        
+        cancelBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                editSection.style.display = 'none';
+            });
+        });
+    }
+    
+    // Follow Button Toggle
+    const followBtn = document.querySelector('.follow-btn');
+    if (followBtn) {
+        followBtn.addEventListener('click', function() {
+            this.classList.toggle('following');
+            const isFollowing = this.classList.contains('following');
+            this.querySelector('.btn-text').textContent = isFollowing ? 'Following' : 'Follow';
+            this.querySelector('.follow-icon').textContent = isFollowing ? '✓' : '➕';
+            
+            // Animation effect
+            this.style.transform = 'scale(0.95)';
+            setTimeout(() => this.style.transform = '', 150);
+        });
+    }
+    
+    // View Toggle (Grid/List)
+    const toggleBtns = document.querySelectorAll('.toggle-btn');
+    const postsContainer = document.getElementById('posts-container');
+    
+    toggleBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+            toggleBtns.forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            
+            const view = this.dataset.view;
+            if (view === 'list') {
+                postsContainer.classList.add('posts-list');
+            } else {
+                postsContainer.classList.remove('posts-list');
+            }
+        });
+    });
+    
+    // Like Button Animation
+    document.querySelectorAll('.like-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            this.classList.toggle('liked');
+            const icon = this.querySelector('.action-icon');
+            icon.style.transform = 'scale(1.3)';
+            setTimeout(() => icon.style.transform = '', 200);
+        });
+    });
+});
+</script>
+{% endblock %}

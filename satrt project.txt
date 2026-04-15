@@ -1,0 +1,1 @@
+D:\Client Dubai\Task 2 Social Media\social_media_project>venv\Scripts\activate && python manage.py runserver
